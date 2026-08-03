@@ -24,3 +24,4 @@ plt.title("Gravitational-Wave Phase")
 plt.grid()
 
 plt.savefig("docs/figures/chirp_waveform.png", dpi=300)
+print("graph saved at docs/figures/chirp_waveform.png ")

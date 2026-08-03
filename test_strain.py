@@ -26,3 +26,4 @@ plt.title("Gravitational-Wave Chirp")
 plt.grid()
 
 plt.savefig("docs/figures/chirp_waveform.png", dpi=300)
+print("saved at docs/figures/chirp_waveform.png")

@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+
+title: "GWMemoryLab"
+
+message: "If you use this software in your research, please cite it using the metadata below."
+
+type: software
+
+authors:
+  - family-names: Varghese
+    given-names: Jiswin
+
+version: "1.0.0"
+
+date-released: 2026-07
+
+license: MIT
+
+abstract: >
+  GWMemoryLab is a Python research framework for modeling
+  the leading-order post-Newtonian inspiral,
+  gravitational-wave energy emission,
+  waveform generation,
+  and nonlinear (Christodoulou) gravitational-wave memory
+  from compact binary systems.
+
+keywords:
+  - gravitational waves
+  - gravitational-wave memory
+  - Christodoulou memory
+  - compact binaries
+  - post-Newtonian
+  - numerical relativity
+  - astrophysics
+  - Python
