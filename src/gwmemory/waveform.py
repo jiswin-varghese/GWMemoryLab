@@ -2,33 +2,10 @@
 waveform.py
 ===========
 
-Leading-order gravitational-wave waveform generation.
-
-This module constructs the time-domain gravitational-wave strain from
-the post-Newtonian frequency evolution. The gravitational-wave phase is
-obtained by numerical integration of the instantaneous frequency, while
-the waveform amplitude follows the leading-order inspiral scaling
-
-    h ∝ f^(2/3).
-
-The waveform produced by this module is normalized and intended for
-visualization and validation of the inspiral dynamics rather than for
-direct comparison with detector data.
-
-Assumptions
------------
-- Circular orbit
-- Non-spinning binary
-- Quadrupole approximation
-- Inspiral only
-- Normalized waveform amplitude
-- Single polarization
-
-References
-----------
-Maggiore, M. Gravitational Waves, Vol. 1
-Blanchet, L. (2014), Living Reviews in Relativity
+Leading-order (0PN) oscillatory gravitational-wave waveform generation.
 """
+
+from __future__ import annotations
 
 import numpy as np
 
@@ -36,87 +13,36 @@ from .constants import PI
 
 
 class Waveform:
-    def __init__(self, time, frequency):
+    """
+    Construct the leading-order oscillatory inspiral waveform h(t) = A(t) cos(phi(t)).
+    """
 
-        self.time = time
-        self.frequency = frequency
+    def __init__(self, time: np.ndarray, frequency: np.ndarray) -> None:
+        time_arr = np.asarray(time, dtype=float)
+        freq_arr = np.asarray(frequency, dtype=float)
 
-        if len(time) != len(frequency):
-            raise ValueError("time and frequency must have the same length.")
-
-        if len(time) < 2:
+        if time_arr.ndim != 1 or freq_arr.ndim != 1 or time_arr.size != freq_arr.size:
+            raise ValueError("time and frequency must be 1D arrays of the same length.")
+        if time_arr.size < 2:
             raise ValueError("At least two time samples are required.")
 
+        self.time = time_arr
+        self.frequency = freq_arr
+
     def phase(self) -> np.ndarray:
-
-        phi = np.zeros_like(self.time)
-
-        dt = self.time[1] - self.time[0]
-
-        for i in range(len(self.time)-1):
-
-            phi[i+1] = (
-                phi[i]
-                + 2*PI*self.frequency[i]*dt
-            )
-
+        """Accumulated GW phase phi(t) = 2*pi * int f(t') dt' via trapezoidal integration."""
+        phi = np.zeros_like(self.time, dtype=float)
+        dt = np.diff(self.time)
+        phi[1:] = np.cumsum(PI * (self.frequency[1:] + self.frequency[:-1]) * dt)
         return phi
-        
-        
+
     def amplitude(self, normalize: bool = True) -> np.ndarray:
+        """Leading-order oscillatory strain amplitude scaling A(f) propto f^(2/3)."""
+        amp = (self.frequency / self.frequency[0]) ** (2.0 / 3.0)
+        if normalize:
+            return amp / np.max(amp)
+        return amp
 
-          amp = (self.frequency / self.frequency[0])**(2/3)
-
-          return amp / np.max(amp)
-          
-          
     def strain(self, normalize: bool = True) -> np.ndarray:
-          amp = self.amplitude()
-
-          phi = self.phase()
-
-          return amp * np.cos(phi)
-          
-          
-#class Waveform:
-"""
-Generate the leading-order gravitational-wave waveform.
-
-The waveform phase is obtained by numerically integrating the
-instantaneous gravitational-wave frequency, while the amplitude
-follows the Newtonian inspiral scaling
-
-    h ∝ f^(2/3).
-
-Parameters
-----------
-time : ndarray
-    Time array (s).
-
-frequency : ndarray
-    Gravitational-wave frequency (Hz).
-
-Notes
------
-The waveform amplitude is normalized by default and is intended
-for visualization and validation rather than detector analysis.
-"""
-
-#def amplitude(self, normalize: bool = True) -> np.ndarray:
-"""
-          Compute the inspiral amplitude.
-
-          Uses the leading-order Newtonian scaling
-
-          h ∝ f^(2/3)
-
-          Parameters
-          ----------
-          normalize : bool
-          If True, normalize the maximum amplitude to unity.
-
-          Returns
-          -------
-          numpy.ndarray
-          Waveform amplitude.
-          """
+        """Oscillatory inspiral strain h(t) = A(t) * cos(phi(t))."""
+        return self.amplitude(normalize=normalize) * np.cos(self.phase())
