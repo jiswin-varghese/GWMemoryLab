@@ -1,92 +1,72 @@
-import pandas as pd
-import numpy as np
+import os
 import matplotlib.pyplot as plt
+import numpy as np
 
-# ----------------------------
-# Read simulation data
-# ----------------------------
+from src.gwmemory.binary import BinarySystem
+from src.gwmemory.energy import EnergyFlux
+from src.gwmemory.memory import Memory
+from src.gwmemory.plotstyle import set_style
+from src.gwmemory.pn import Inspiral
 
-df = pd.read_csv("mass_ratio_results.csv")
+set_style()
+os.makedirs("figures", exist_ok=True)
+os.makedirs("docs/figures", exist_ok=True)
 
-eta = df["eta"]
-memory = df["Memory"]
+m_total = 60.0
+f0 = 20.0
+distance_mpc = 400.0
+q_values = np.linspace(0.05, 1.0, 40)
 
-# ----------------------------
-# Linear Fit
-# ----------------------------
+eta_list = []
+mem_list = []
 
+for q in q_values:
+    m1 = m_total / (1.0 + q)
+    m2 = m_total - m1
+    binary = BinarySystem(m1, m2)
+    solver = Inspiral(binary, f0=f0, dt=1e-4)
+    t, f = solver.evolve_to_merger()
+    egw = EnergyFlux(binary, f).radiated_energy(t)
+    h_final = Memory(egw, distance=distance_mpc).final_strain()
+    eta_list.append(binary.eta)
+    mem_list.append(h_final)
+
+eta = np.asarray(eta_list, dtype=float)
+memory = np.asarray(mem_list, dtype=float)
+
+# Linear fit: h_mem = slope * eta + intercept
 coeff = np.polyfit(eta, memory, 1)
-
 fit = np.poly1d(coeff)
-
-print("\nLinear Fit")
-print("------------------------")
-print(f"Slope     = {coeff[0]:.4e}")
-print(f"Intercept = {coeff[1]:.4e}")
-
-# ---------------------------------
-# Power-law fit
-# h = A * eta^alpha
-# ---------------------------------
-
-log_eta = np.log(eta)
-log_mem = np.log(memory)
-
-alpha, logA = np.polyfit(log_eta, log_mem, 1)
-
-A = np.exp(logA)
-
-print("\nPower-law Fit")
-
 pred = fit(eta)
 
-ss_res = np.sum((memory - pred)**2)
-ss_tot = np.sum((memory - np.mean(memory))**2)
+ss_res = np.sum((memory - pred) ** 2)
+ss_tot = np.sum((memory - np.mean(memory)) ** 2)
+r2 = 1.0 - ss_res / ss_tot
 
-r2 = 1 - ss_res/ss_tot
+# Power-law fit: h_mem = A * eta^alpha
+alpha, log_a = np.polyfit(np.log(eta), np.log(memory), 1)
+a_coeff = np.exp(log_a)
 
-print(f"R² = {r2:.8f}")
-print("----------------------------")
-print(f"A      = {A:.4e}")
-print(f"alpha  = {alpha:.6f}")
-# ----------------------------
-# Plot
-# ----------------------------
+print("\nLinear Fit")
+print("-" * 36)
+print(f"Slope     = {coeff[0]:.4e}")
+print(f"Intercept = {coeff[1]:.4e}")
+print(f"R^2       = {r2:.8f}")
 
-plt.figure(figsize=(7,6))
+print("\nPower-Law Fit")
+print("-" * 36)
+print(f"A         = {a_coeff:.4e}")
+print(f"alpha     = {alpha:.6f}")
 
-plt.scatter(
-    eta,
-    memory,
-    color="royalblue",
-    s=35,
-    label="Simulation"
-)
-
-plt.plot(
-    eta,
-    fit(eta),
-    "r--",
-    linewidth=2,
-    label="Linear Fit"
-)
-
+plt.figure(figsize=(7, 6))
+plt.scatter(eta, memory, color="royalblue", s=35, label="Simulation (0PN)")
+plt.plot(eta, pred, "r--", linewidth=2, label=rf"Linear Fit ($R^2 = {r2:.6f}$)")
 plt.xlabel(r"Symmetric Mass Ratio ($\eta$)")
-plt.ylabel("Final Memory Strain")
-
-plt.title("GW Memory vs Symmetric Mass Ratio")
-
-plt.grid(alpha=0.3)
-
+plt.ylabel(r"Final Memory Strain $\langle h_+^{\mathrm{mem}} \rangle_{\mathrm{ISCO}}$")
+plt.title(r"Inspiral Memory vs. Symmetric Mass Ratio ($M = 60\,M_\odot$, $D = 400\,\mathrm{Mpc}$)")
+plt.grid(True, alpha=0.3)
 plt.legend()
-
 plt.tight_layout()
-plt.savefig("docs/figures/eta_vs_q.png", dpi=300)
-
-plt.savefig(
-    "memory_vs_eta.png",
-    dpi=600,
-    bbox_inches="tight"
-)
-
+plt.savefig("docs/figures/eta_vs_q.png", dpi=300, bbox_inches="tight")
+plt.savefig("figures/memory_vs_eta.png", dpi=300, bbox_inches="tight")
 plt.show()
