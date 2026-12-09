@@ -1,89 +1,61 @@
-import numpy as np
+import os
 import matplotlib.pyplot as plt
+import numpy as np
 
 from src.gwmemory.binary import BinarySystem
-from src.gwmemory.pn2 import Inspiral
 from src.gwmemory.energy import EnergyFlux
 from src.gwmemory.memory import Memory
 from src.gwmemory.plotstyle import set_style
+from src.gwmemory.pn2 import Inspiral
 
 set_style()
-
-# ----------------------------------------------------
-# Parameters
-# ----------------------------------------------------
+os.makedirs("figures", exist_ok=True)
 
 mass_values = np.arange(20, 401, 10)
-
-#f0_values = [10, 15, 20, 25, 30, 35, 40]
-
 f0_values = [10, 12, 15, 18, 20, 22, 25, 28, 30, 32, 35, 38, 40]
+cmap = plt.cm.viridis(np.linspace(0.12, 0.9, len(f0_values)))
 
-colors = ["C0", "C1", "C2", "C3","C4","C5","C6","C7","C8","C9","C10","C11","C12","C13"]
+plt.figure(figsize=(8, 6))
 
-plt.figure(figsize=(8,6))
-
-# ----------------------------------------------------
-# Loop over detector cutoffs
-# ----------------------------------------------------
-
-for f0, color in zip(f0_values,colors):
-
+for f0, color in zip(f0_values, cmap):
     memories = []
-
-    for M in mass_values:
-
-        binary = BinarySystem(
-            m1=M/2,
-            m2=M/2
-        )
+    for m_tot in mass_values:
+        binary = BinarySystem(m1=0.5 * m_tot, m2=0.5 * m_tot)
         if f0 >= binary.isco_frequency:
             memories.append(np.nan)
             continue
-        inspiral = Inspiral(binary, f0=f0)
 
+        inspiral = Inspiral(binary, f0=f0, dt=1e-4)
         t, freq = inspiral.evolve()
-        
-        energy = EnergyFlux(binary, freq)
+        egw = EnergyFlux(binary, freq).radiated_energy(t)
+        mem = Memory(egw, distance=400.0)
+        memories.append(mem.final_strain())
 
-        Egw = energy.radiated_energy(t)
-
-        mem = Memory(Egw)
-
-        memories.append(mem.strain()[-1])
-
-
+    memories_arr = np.asarray(memories, dtype=float)
     plt.plot(
         mass_values,
-        memories,
+        memories_arr,
         "-o",
-        linewidth=2,
-        markersize=5,
+        linewidth=1.8,
+        markersize=4,
         color=color,
-        label=f"$f_0={f0}$ Hz"
+        label=rf"$f_0={f0}\,\mathrm{{Hz}}$",
     )
-    peak_index = np.nanargmax(memories)
-    print(
-    f"f0 = {f0:2d} Hz : "
-    f"Peak Memory = {memories[peak_index]:.3e} "
-    f"at M = {mass_values[peak_index]} Msun")
-# ----------------------------------------------------
 
-plt.xlabel(r"Total Mass ($M_\odot$)")
-plt.ylabel("Final Memory Strain")
+    valid_idx = np.where(np.isfinite(memories_arr))[0]
+    if valid_idx.size > 0:
+        best_i = valid_idx[int(np.argmax(memories_arr[valid_idx]))]
+        print(
+            f"f0 = {f0:2d} Hz : "
+            f"Peak Memory = {memories_arr[best_i]:.3e} "
+            f"at M = {mass_values[best_i]} M_sun"
+        )
 
-plt.title("Effect of Detector Low-Frequency Cutoff")
-
-plt.legend()
-
+plt.xlabel(r"Total Mass $M$ ($M_\odot$)")
+plt.ylabel(r"Final Memory Strain $\langle h_+^{\mathrm{mem}} \rangle_{\mathrm{ISCO}}$")
+plt.title(r"In-Band Memory vs. Total Mass Across Detector Cutoffs ($D = 400\,\mathrm{Mpc}$)")
+plt.legend(fontsize=8, ncol=2)
+plt.grid(True, alpha=0.3)
 plt.tight_layout()
-
-plt.savefig(
-    "figures/detector_cutoff_effect2long.png",
-    dpi=300,
-    bbox_inches="tight"
-)
-
+plt.savefig("figures/detector_cutoff_effect2long.png", dpi=300, bbox_inches="tight")
 plt.show()
-
-
